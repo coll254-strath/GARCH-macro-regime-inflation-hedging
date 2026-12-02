@@ -2,7 +2,7 @@
 Project Audit & Production Report: Empirical Macro-Financial Sensitivity & Modeling
 Historical Horizon: December 2021 to January 2024 (Master Monthly Harmonized Series)
 
-1. Executive Summary
+## 1. Executive Summary
 Following the delivery of the real-world empirical datasets (SP500.csv, NASDAQ100.csv, US CPI.csv, GDPC1.csv, and REAL RISK PREMIUM.csv), we initiated a robust quantitative workflow designed to:
 
 Cleanse and merge multi-frequency macroeconomic indicators with financial asset classes on a monthly master timeline.
@@ -10,19 +10,21 @@ Perform a strict peak-to-trough drawdown audit of the 2022 S&P 500 market correc
 Train, validate, and backtest a Machine Learning (Random Forest) walk-forward model.
 Design and execute statistical diagnostics (ADF, OLS, Ridge regressions) to calculate asset-class sensitivity to macro regime shifts.
 Design, simulate, and benchmark an Adaptive Macro Hedging Strategy to preserve capital during restrictive monetary cycles.
-2. Quantitative Architecture & Empirical Findings
+
+## 2. Quantitative Architecture & Empirical Findings
 Phase A: Data Harmonization & 2022 Drawdown Audit
 Methodology: High-frequency daily pricing data for the S&P 500 was isolated for calendar year 2022 to conduct a daily peak-to-trough maximum drawdown calculation using the recursive formula: $$\text{Drawdown}_t = \frac{\text{Price}t - \max{i \le t} (\text{Price}i)}{\max{i \le t} (\text{Price}_i)}$$
 Audit Results:
 
 <img width="1562" height="584" alt="image" src="https://github.com/user-attachments/assets/1490009f-d2ee-4f08-8b8e-dbe646254dcc" />
 
-Peak Level: 4,796.56 (Registered on Jan 03, 2022)
-Trough Level: 3,577.03 (Registered on Oct 12, 2022)
-Maximum Peak-to-Trough Drawdown: -25.43%
+### Peak Level: 4,796.56 (Registered on Jan 03, 2022)
+### Trough Level: 3,577.03 (Registered on Oct 12, 2022)
+### Maximum Peak-to-Trough Drawdown: -25.43%
 Database Merging: The S&P 500 and NASDAQ 100 daily series were resampled to Monthly Start (MS) index values. Quarterly real GDP (GDPC1) was forward-filled to monthly levels, and US CPI was linearly interpolated. All series were combined with the 10-year Treasury Inflation-Indexed Security risk premium to form a 26-month aligned master analytical dataset.
 Phase B: Out-of-Sample Machine Learning Backtest
 Model: Random Forest Regressor ( M=100 , Depth=3) trained in a dynamic walk-forward expanding window using lagged predictors ( Xt−1 ) to forecast next-month equity returns ( Yt ): $$\mathbf{X}{t-1} = \left[ \text{Return}{t-1}, \text{CPI YoY}{t-1}, \text{Real GDP YoY}{t-1}, \text{GARCH Vol}_{t-1} \right]$$
+
 Results:
 Out-of-Sample  R2 : -0.7299
 Sign Hit Rate: 35.29% (17 total test months)
@@ -30,9 +32,12 @@ Analysis: The negative  R2  and sub-50% directional accuracy mathematically conf
 Phase C: Statistical Non-Interference & Leakage Audit
 Methodology: To prove that the negative  R2  was an authentic market-regime effect rather than a pipeline software bug or lookahead leakage, we executed a 1,000-iteration Shuffled-Signal Bootstrap Test:
 Xshuffled∼Permute(X) 
+
 Bootstrap Distribution results:
 Mean Shuffled  R2 : -0.6584
 95th Percentile  R2 : -0.1569
+
+
 Conclusion: Since the empirical model's  R2  of -0.7299 lies within the typical bounds of the shuffled predictor distribution, we reject the null hypothesis of structural pipeline leakage. The model underperformance is a genuine reflection of regime-shift difficulty.
 Phase D: Factor Sensitivity & Regression Models
 To bypass collinearity between Fed Funds rates and CPI YoY ( ho=−0.94 ), we calibrated standard OLS and  L2 -penalized Ridge Regressions:
@@ -49,12 +54,14 @@ Phase E: Macroeconomic Regime-Switching Strategy
 Strategy Rules: We defined a Tightening Regime where US Inflation is  >3.0%  and the Federal Funds rate is actively rising from its prior month level.
 Under Tightening: Portfolio allocates  100%  to cash yielding the 3-Month T-Bill rate.
 Otherwise (Expansion/Neutral): Portfolio allocates  100%  to NASDAQ 100 to maximize growth capture.
+
 Strategic Performance Outperformance (Dec 2021 – Jan 2024):
 Strategy / Benchmark	Total Return	Annualized Volatility	Maximum Drawdown	Sharpe Ratio
-S&P 500 Buy & Hold	 6.10% 	 19.27% 	 −24.77% 	 0.235 
-NASDAQ 100 Buy & Hold	 6.21% 	 24.91% 	 −32.97% 	 0.232 
-Macro-Adaptive Hedged Strategy	38.43%	21.27%	-15.51%	0.812
-3. Production Guidelines & Governance
+S&P 500 Buy & Hold	 6.10%           	 19.27% 	             −24.77% 	         0.235 
+NASDAQ 100 Buy & Hold	 6.21% 	         24.91% 	             −32.97% 	         0.232  
+Macro-Adaptive Hedged Strategy	38.43%	  21.27%	            -15.51%	             0.812
+
+### 3. Production Guidelines & Governance
 Model Lags: Never train models on unlagged macro-indicators; always respect publication delay offsets (+1 month for CPI, +4 months for Real GDP).
 Multicollinearity: Avoid running unpenalized OLS on variables with correlation bounds exceeding  |ρ|>0.85  (e.g., Fed Funds vs. CPI). Always deploy Ridge/Lasso estimators to evaluate stable parameter impacts.
 Hedge Executions: Shifting capital out of equities during high-inflation tightening regimes reduces maximum drawdowns by nearly  17.5%  and raises the portfolio Sharpe ratio by a factor of  3.5× .
