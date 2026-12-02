@@ -127,34 +127,8 @@ Downside Capital Protection: During major macroeconomic downturns, the model suc
 Wealth Preservation: Avoiding compounding losses allowed the strategy to significantly outperform the simple "Buy & Hold" benchmark on a risk-adjusted basis.
 
 
-### Section 1: Data Ingestion & Synthesis
-We set up our data engine. You can paste your FRED API Key below to fetch live macro data. If no key is provided, the system will fallback to generating a statistically rigorous synthetic macroeconomic dataset modeling long-term trends, cycles, and volatility clustering (GARCH properties) of key macro-financial variables.
 
-#### Set your FRED API key here if you have one:
-FRED_API_KEY = ""
-
-def load_macro_data(api_key=""):
-    if api_key:
-        try:
-            fred = Fred(api_key=api_key)
-            # Fetch actual Series (CPI, GDP, Fed Funds Rate, S&P 500)
-            df_cpi = fred.get_series('CPIAUCSL', observation_start='2000-01-01')
-            df_gdp = fred.get_series('GDPC1', observation_start='2000-01-01')
-            df_fed = fred.get_series('FEDFUNDS', observation_start='2000-01-01')
-            df_sp = fred.get_series('SP500', observation_start='2000-01-01')
-
-            df = pd.DataFrame({
-                'CPI': df_cpi,
-                'GDP': df_gdp,
-                'FedFunds': df_fed,
-                'SP500': df_sp
-            })
-            # Clean, resample, and forward-fill values
-            df = df.resample('M').ffill().dropna()
-            print("Data successfully loaded from FRED API!")
-            return df
-        except Exception as e:
-            print(f"Could not load from FRED API ({e}). Falling back to synthetic simulation.")
+ 
 
     # Synthetic generation replicating realistic macroeconomic trends and correlations
     np.random.seed(42)
