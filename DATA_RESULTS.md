@@ -129,3 +129,6 @@ The following table compares the standardized impact of macroeconomic and financ
 ## 5. Supporting Visualization
 
 ![Regression and standardized sensitivity visualization](https://github.com/user-attachments/assets/3b0135fb-a7c5-423b-bc63-2e17d0f99070)
+Correlation matrix for the risk premium sensitivity model:<img width="766" height="590" alt="image" src="https://github.com/user-attachments/assets/798ef77e-d8d0-4ce8-818c-c6eef1194f93" />
+
+<img width="766" height="590" alt="image" src="https://github.com/user-attachments/assets/9824bc94-2958-4242-b402-5ed78193c157" />
