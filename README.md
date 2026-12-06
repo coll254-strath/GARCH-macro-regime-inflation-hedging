@@ -1,6 +1,85 @@
 ## README 
-Project Audit & Production Report: Empirical Macro-Financial Sensitivity & Modeling
-Historical Horizon: December 2021 to January 2024 (Master Monthly Harmonized Series)
+
+
+This guide explains how to interact with, execute, and extend the quantitative research framework in this repository.
+
+1. Project Directory Structure
+Your workspace is organized as follows:
+
+src/data_processor.py: Handles ingestion of raw financial and macro series, resampling to Monthly Start (MS), linear interpolation, dynamic stationarity differencing, and point-in-time GARCH(1,1) conditional volatility estimation.
+src/models.py: Executes the walk-forward expanding window Random Forest regressor and hosts the 1,000-iteration Shuffled-Signal Bootstrap Leakage Audit.
+src/strategy.py: Formulates the tactical macro-defensive asset allocation simulation and tabulates key performance metrics (Cumulative Return, Volatility, Max Drawdown, and Sharpe Ratio).
+outputs/: Dedicated folder storing generated diagnostic plots (OIRF curves, rolling correlations, actual vs. predicted residuals, and the cumulative equity backtest curve).
+2. Quickstart Execution Guide
+To run the entire quantitative pipeline using the clean production modules, execute the code snippet below:
+
+import pandas as pd
+from src.data_processor import load_and_clean_data
+from src.models import run_walk_forward_ml, run_leakage_audit
+from src.strategy import run_adaptive_hedging_strategy, get_performance_metrics
+
+# Step 1: Harmonize, Clean, and Calibrate GARCH Volatility
+df_processed = load_and_clean_data(
+    sp500_path='/content/SP500.csv',
+    nasdaq_path='/content/NASDAQ100.csv',
+    cpi_path='/content/US CPI.csv',
+    gdp_path='/content/GDPC1.csv',
+    risk_premium_path='/content/REAL RISK PREMIUM.csv'
+)
+print(f"✅ Successfully processed {len(df_processed)} months of historical data.")
+
+# Step 2: Run Walk-Forward Machine Learning Forecasting
+features = ['Lag_Return', 'Lag_CPI', 'Lag_GDP', 'Lag_Vol']
+actuals, predictions = run_walk_forward_ml(df_processed, features=features)
+print(f"✅ Out-Of-Sample walk-forward validation complete for {len(predictions)} months.")
+
+# Step 3: Run Adaptive Macro Hedging Simulation
+df_strategy = run_adaptive_hedging_strategy(df_processed)
+
+# Step 4: Evaluate Performance Benchmarks
+sp_metrics = get_performance_metrics(df_strategy['NASDAQ_Return'], name="Buy & Hold NASDAQ 100")
+strategy_metrics = get_performance_metrics(df_strategy['Macro_Strategy_Return'], name="Macro-Adaptive Hedged Strategy")
+
+# Print side-by-side performance summary
+summary_df = pd.DataFrame([sp_metrics, strategy_metrics]).set_index("Name")
+display(summary_df)
+3. Key Methodological Steps
+Strict Temporal Lags: The data processor shifts macro predictors by  +1  month ( Xt−1 ) relative to index returns ( Yt ). This aligns features with their true historical publication lags and eliminates return leakage.
+Multicollinearity Mitigation: When correlation between predictors (such as US CPI YoY and Fed Funds) exceeds  |ρ|>0.85 , use Ridge Regression instead of unpenalized OLS to ensure model coefficients remain stable.
+Hedge Rule: When US Inflation  >3.0%  and Interest Rates are actively rising, the strategy pivots  100%  into risk-free cash/T-bills, bypassing major drawdowns.
+Recommended Project Titles
+Inflation-Adaptive Hedging Strategy
+Macro Regime Inflation Hedging
+Tactical Inflation-Hedging Allocation
+Understanding GARCH: Generalized Autoregressive Conditional Heteroskedasticity
+1. What is GARCH?
+GARCH stands for Generalized Autoregressive Conditional Heteroskedasticity. Developed by Tim Bollerslev in 1986 (expanding on Robert Engle's ARCH model), it is a statistical model used to estimate and forecast the volatility of financial assets.
+
+Autoregressive: The model uses its own past values (lagged residuals) to forecast future values.
+Conditional: The volatility at any point in time depends on (is conditional on) past information.
+Heteroskedasticity: The variance/volatility of the asset is not constant over time (it is time-varying).
+2. How Does It Work? (The GARCH(1,1) Specification)
+Financial asset returns typically exhibit volatility clustering—periods of low volatility are followed by low volatility, and periods of high volatility are followed by high volatility.
+
+A standard GARCH(1,1) model splits the return variance (̂ σ2t) into three distinct drivers:
+
+σ2t=ω+αϵ2t−1+βσ2t−1
+
+Where:
+
+ω (Constant): The long-term baseline variance.
+αϵ2t−1 (ARCH Term): Represents the impact of yesterday's unexpected shock/news (the squared residual from the previous period). A high α means volatility reacts intensely to sudden market shocks.
+βσ2t−1 (GARCH Term): Represents yesterday's forecasted volatility (the persistence of volatility). A high β means high-volatility regimes persist for a long time before decaying back to the mean.
+To ensure statistical stability, the coefficients must satisfy:
+
+ω>0, α≥0, β≥0
+α+β<1 (Ensures the process is stationary and reverts over time to its long-term average).
+3. Why is GARCH Highly Relevant to Our Inflation-Hedging Project?
+Standard standard deviation calculations assume that risk is constant over the entire historical window (homoskedastic). GARCH is a superior risk metric in this project for three reasons:
+
+Asymmetric Policy Uncertainty: High-inflation regimes (like 2022) trigger swift monetary tightening cycles. These shocks cause sudden, structural spikes in stock market volatility rather than constant, steady fluctuations.
+Lookahead Mitigation via Expanding Windows: By estimating GARCH dynamically over expanding windows (garch_vol[t]), we construct a point-in-time risk indicator. The model only knows historical volatility up to day t−1 when predicting day t, preventing return leakage.
+Dynamic Sizing (Volatility Targeting): In our walk-forward ML models, the GARCH volatility acts as a predictive feature. It allows our strategy to mathematically scale down allocation sizes as GARCH-forecasted risk escalates, protecting capital before a severe drawdown materializes.
 
 ## 1. Executive Summary
 Following the delivery of the real-world empirical datasets (SP500.csv, NASDAQ100.csv, US CPI.csv, GDPC1.csv, and REAL RISK PREMIUM.csv), we initiated a robust quantitative workflow designed to:
@@ -125,48 +204,6 @@ During out-of-sample testing, the Project Sentinel Macro-Driven GARCH Strategy d
 
 Downside Capital Protection: During major macroeconomic downturns, the model successfully pivoted to cash (represented by flat horizontal lines on the performance chart), bypassing steep drawdowns.
 Wealth Preservation: Avoiding compounding losses allowed the strategy to significantly outperform the simple "Buy & Hold" benchmark on a risk-adjusted basis.
-
-
-
- 
-
-    # Synthetic generation replicating realistic macroeconomic trends and correlations
-    np.random.seed(42)
-    dates = pd.date_range(start="2005-01-01", end="2024-12-01", freq="M")
-    n = len(dates)
-
-    # Generate a regime-switching-like interest rate (Fed Funds)
-    fed_funds = 2.0 + np.cumsum(np.random.normal(0, 0.2, n))
-    fed_funds = np.clip(fed_funds, 0.05, 6.0) # bound realistic levels
-
-    # Generate inflation (CPI YoY changes) with persistence and relationship to Fed Funds
-    cpi_yoy = 2.0 + 0.3 * fed_funds + np.cumsum(np.random.normal(0, 0.15, n))
-    cpi_yoy = np.clip(cpi_yoy, -1.0, 10.0)
-
-    # Generate Real GDP Growth YoY (negatively affected by rapid interest rate rises)
-    gdp_growth = 2.5 - 0.2 * fed_funds + np.random.normal(0, 0.8, n)
-
-    # Generate S&P 500 return series with GARCH-like volatility clustering
-    volatility = np.zeros(n)
-    sp_returns = np.zeros(n)
-    v_t = 0.02 # starting vol
-    for t in range(n):
-        # Volatility evolution
-        v_t = 0.01 + 0.1 * (sp_returns[t-1]**2 if t > 0 else 0) + 0.8 * v_t
-        volatility[t] = np.sqrt(v_t)
-        # S&P returns affected positively by GDP growth and negatively by inflation spikes
-        mean_return = 0.006 + 0.002 * gdp_growth[t] - 0.001 * cpi_yoy[t]
-        sp_returns[t] = mean_return + np.random.normal(0, volatility[t])
-
-    df = pd.DataFrame({
-        'GDP_Growth': gdp_growth,
-        'Inflation_YoY': cpi_yoy,
-        'Fed_Funds_Rate': fed_funds,
-        'SP500_Returns': sp_returns
-    }, index=dates)
-
-    print("Statistically robust synthetic macroeconomic dataset simulated successfully!")
-    return df
 
 #### Run the data engine
 df = load_macro_data(FRED_API_KEY)
@@ -365,6 +402,35 @@ plt.legend()
 plt.grid(True)
 plt.show()
 
-<img width="871" height="470" alt="image" src="https://github.com/user-attachments/assets/73ba75ef-b272-4be4-8b80-98b05e1b5a9b" />
 
+
+## Understanding GARCH: Generalized Autoregressive Conditional Heteroskedasticity
+1. What is GARCH?
+GARCH stands for Generalized Autoregressive Conditional Heteroskedasticity. Developed by Tim Bollerslev in 1986 (expanding on Robert Engle's ARCH model), it is a statistical model used to estimate and forecast the volatility of financial assets.
+
+Autoregressive: The model uses its own past values (lagged residuals) to forecast future values.
+Conditional: The volatility at any point in time depends on (is conditional on) past information.
+Heteroskedasticity: The variance/volatility of the asset is not constant over time (it is time-varying).
+2. How Does It Work? (The GARCH(1,1) Specification)
+Financial asset returns typically exhibit volatility clustering—periods of low volatility are followed by low volatility, and periods of high volatility are followed by high volatility.
+
+A standard GARCH(1,1) model splits the return variance ( ̂ σ2t ) into three distinct drivers:
+
+σ2t=ω+αϵ2t−1+βσ2t−1 
+
+Where:
+
+ω  (Constant): The long-term baseline variance.
+αϵ2t−1  (ARCH Term): Represents the impact of yesterday's unexpected shock/news (the squared residual from the previous period). A high  α  means volatility reacts intensely to sudden market shocks.
+βσ2t−1  (GARCH Term): Represents yesterday's forecasted volatility (the persistence of volatility). A high  β  means high-volatility regimes persist for a long time before decaying back to the mean.
+To ensure statistical stability, the coefficients must satisfy:
+
+ω>0 ,  α≥0 ,  β≥0 
+α+β<1  (Ensures the process is stationary and reverts over time to its long-term average).
+3. Why is GARCH Highly Relevant to Our Inflation-Hedging Project?
+Standard standard deviation calculations assume that risk is constant over the entire historical window (homoskedastic). GARCH is a superior risk metric in this project for three reasons:
+
+Asymmetric Policy Uncertainty: High-inflation regimes (like 2022) trigger swift monetary tightening cycles. These shocks cause sudden, structural spikes in stock market volatility rather than constant, steady fluctuations.
+Lookahead Mitigation via Expanding Windows: By estimating GARCH dynamically over expanding windows (garch_vol[t]), we construct a point-in-time risk indicator. The model only knows historical volatility up to day  t−1  when predicting day  t , preventing return leakage.
+Dynamic Sizing (Volatility Targeting): In our walk-forward ML models, the GARCH volatility acts as a predictive feature. It allows our strategy to mathematically scale down allocation sizes as GARCH-forecasted risk escalates, protecting capital before a severe drawdown materializes.
 
